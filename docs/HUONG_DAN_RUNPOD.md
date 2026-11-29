@@ -130,7 +130,7 @@ Dùng template **Audio Studio** đã tạo sẵn (RunPod → **Templates**). C�
 |---|---|
 | Template name | `Audio Studio` (Type: Pod, Compute: NVIDIA GPU, Private) |
 | Container image | `runpod/pytorch:1.0.3-cu1281-torch280-ubuntu2404` (CUDA 12.8: chạy cả RTX 5090 / PRO 4500) |
-| Container disk | **40 GB** (model ~6 GB + audio 40 chương + video 1 tập ~16 GB) |
+| Container disk | **≥ 50 GB** cho tập 40 chương (~8 giờ audio): model ~6 GB + audio ~80 chương ~8 GB + video 1 tập ~15 GB với nền 1080p `crf: 23` (`crf: 18` ~30 GB, từng làm đầy ổ 40 GB). Tool kiểm tra dung lượng trước khi ghép, thiếu thì báo rõ |
 | Volume | 0 GB: không cần, mọi thứ lấy từ / đẩy về Google Drive |
 | HTTP port | `Jupyter` 8888 (mở Terminal, kéo-thả file) |
 | TCP port | `SSH` 22 |

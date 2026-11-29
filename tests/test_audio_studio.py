@@ -231,6 +231,17 @@ class VideoTests(unittest.TestCase):
             video_dur = float(probe(out, "stream=duration", "v:0") or 0)
             self.assertAlmostEqual(total, video_dur, delta=0.15)
 
+            # Ổ không đủ chỗ cho tập -> báo lỗi rõ TRƯỚC khi ghép, không để lại file dở.
+            from unittest import mock
+            from core.video_maker import VideoError
+            full = mock.Mock(free=1024 ** 3)
+            out2 = os.path.join(tmp, "tap2.mp4")
+            with mock.patch("core.video_maker.shutil.disk_usage", return_value=full):
+                with self.assertRaisesRegex(VideoError, "Thiếu ổ đĩa"):
+                    maker.make_episode(wavs, bg, out2)
+            self.assertFalse(os.path.exists(out2))
+            self.assertFalse(os.path.exists(os.path.join(tmp, "tap2.partial.mp4")))
+
 
 if __name__ == "__main__":
     unittest.main()

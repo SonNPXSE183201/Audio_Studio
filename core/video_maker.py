@@ -68,6 +68,16 @@ def wav_duration(path: str) -> float:
         return media_duration(path)
 
 
+def _kbps(bitrate: str) -> float:
+    """'192k' -> 192, '2M' -> 2000."""
+    text = str(bitrate).strip().lower()
+    scale = {"k": 1.0, "m": 1000.0}.get(text[-1:], 0.001)
+    try:
+        return float(text.rstrip("km")) * scale
+    except ValueError:
+        return 192.0
+
+
 def _concat_line(path: str) -> str:
     safe = os.path.abspath(path).replace(os.sep, "/").replace("'", "'\\''")
     return f"file '{safe}'\n"
@@ -215,6 +225,13 @@ class VideoMaker:
         os.makedirs(os.path.dirname(os.path.abspath(out_mp4)), exist_ok=True)
         tmp = f"{stem}.partial.mp4"
         bitrate = str(self.cfg.get("audio_bitrate", "192k"))
+        # Ổ đầy giữa chừng làm hỏng luôn audio chương đang đọc (đã gặp: tập 40 chương ~8 giờ nền 7,7 Mbps
+        # = 30 GB trên ổ pod 40 GB) -> ước dung lượng trước, thiếu thì báo rõ thay vì ghép rồi lỗi.
+        need = (os.path.getsize(unit) / max(unit_dur, 0.1) + _kbps(bitrate) * 125) * total * 1.05
+        free = shutil.disk_usage(os.path.dirname(os.path.abspath(out_mp4))).free
+        if need > free - 2 * 1024 ** 3:
+            raise VideoError(f"Thiếu ổ đĩa: tập cần ~{need / 1024 ** 3:.1f} GB, còn trống {free / 1024 ** 3:.1f} GB "
+                             "(tăng video.crf hoặc giảm episode.chapters_per_episode, hoặc tăng dung lượng pod)")
         cmd = [
             _ffmpeg(), "-y", "-hide_banner",
             "-f", "concat", "-safe", "0", "-i", video_list,

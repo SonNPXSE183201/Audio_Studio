@@ -69,7 +69,8 @@ video:
   background: "assets/background/background.mp4"   # video nền ngắn (1-2 phút), lặp đến hết audio
   fps: 30
   resolution: null              # null = giữ nguyên độ phân giải video nền; ví dụ [1920, 1080]
-  crf: 18                       # chất lượng nén video nền (chỉ nén 1 lần cho đơn vị lặp)
+  crf: 23                       # chất lượng nén video nền (chỉ nén 1 lần cho đơn vị lặp). 18 = nền 1080p
+                                # ~7,7 Mbps -> tập 40 chương (~8 giờ) ~30 GB, đầy ổ pod 40 GB; 23 ~ một nửa
   x264_preset: "medium"
   loop_crossfade_sec: 1.0       # hòa đuôi vào đầu để chỗ lặp không bị giật hình (0 = tắt)
   audio_bitrate: "192k"         # AAC 48 kHz stereo, nén 1 lần duy nhất
