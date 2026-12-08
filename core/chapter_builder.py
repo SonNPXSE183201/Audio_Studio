@@ -1,4 +1,4 @@
-"""Đọc cả chương bằng VieNeu: chunk -> sinh -> (tùy chọn) nghe lại -> ghép -> hậu kỳ.
+"""Đọc cả chương (VieNeu hoặc OmniVoice): chunk -> sinh -> (tùy chọn) nghe lại -> ghép -> hậu kỳ.
 
 Chunk, khoảng nghỉ và cách ghép đều theo VieNeu (xem core/vieneu_engine.py). Phần riêng
 của tool chỉ còn:
@@ -16,13 +16,12 @@ from core.asr_checker import ASRChecker, char_error_rate, repeated_words
 from core.audio_master import master_wav
 from core.audio_utils import peak_limit, write_wav
 from core.utils import fingerprint, log, read_json, write_json
-from core.vieneu_engine import VieneuEngine, chunk_text, join_chunks
 
 BUILD_VERSION = 1
 
 
 class ChapterBuilder:
-    def __init__(self, tts: VieneuEngine, asr: ASRChecker, tts_cfg: Dict[str, Any],
+    def __init__(self, tts: Any, asr: ASRChecker, tts_cfg: Dict[str, Any],
                  asr_cfg: Dict[str, Any], master_cfg: Dict[str, Any]):
         self.tts = tts
         self.asr = asr
@@ -93,7 +92,7 @@ class ChapterBuilder:
 
     # ------------------------------------------------------------ chapter
     def build(self, text: str, voice_fp: str, out_wav: str, timeline_path: str) -> Dict[str, Any]:
-        chunks, gaps = chunk_text(text, int(self.cfg.get("max_chars", 256)))
+        chunks, gaps = self.tts.chunk_text(text)
         audio_fp = fingerprint(BUILD_VERSION, voice_fp, self.tts.sampling(), self.master_cfg,
                                bool(self.asr.enabled), chunks)
         cached = read_json(timeline_path)
@@ -102,13 +101,13 @@ class ChapterBuilder:
             return cached
         if not chunks:
             raise RuntimeError("Chương không còn chữ nào để đọc sau khi chuẩn hóa.")
-        log(f"{len(chunks)} chunk (tối đa {self.cfg.get('max_chars', 256)} ký tự)", "TTS")
+        log(f"{len(chunks)} chunk (tối đa {self.tts.max_chars()} ký tự)", "TTS")
         result = self.render(chunks)
         wavs, checks = result["wavs"], result["checks"]
         empty = [i for i, w in enumerate(wavs) if w.size == 0]
         if empty:
-            raise RuntimeError(f"VieNeu trả audio rỗng cho {len(empty)} chunk (vd: «{chunks[empty[0]][:60]}»)")
-        full = join_chunks(wavs, gaps)
+            raise RuntimeError(f"TTS trả audio rỗng cho {len(empty)} chunk (vd: «{chunks[empty[0]][:60]}»)")
+        full = self.tts.join(wavs, gaps)
         sr = self.tts.sample_rate
         raw_out = f"{out_wav}.raw.wav"
         write_wav(raw_out, full, sr, float32=True)
@@ -119,7 +118,7 @@ class ChapterBuilder:
                     for i, c in enumerate(checks) if not c.get("ok", True)]
         timeline = {
             "audio_fp": audio_fp,
-            "engine": f"vieneu-v3turbo/{self.tts.backend}",
+            "engine": f"{self.tts.sampling().get('engine', 'vieneu-v3turbo')}/{self.tts.backend}",
             "sample_rate": sr,
             "total_duration_sec": full.size / float(sr),
             "chunks": len(chunks),

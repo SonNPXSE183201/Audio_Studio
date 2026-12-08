@@ -22,6 +22,20 @@ voice:
 # Tách câu, chuẩn hóa số/viết tắt, nhịp nghỉ (đoạn 0,7 s / câu 0,5 s / trong câu 0,3 s) đều theo VieNeu.
 # Không có tham số tốc độ đọc: nhịp đọc đi theo giọng mẫu.
 tts:
+  engine: "vieneu"              # "vieneu" (pod, giọng đã fine-tune) | "omnivoice" (clone zero-shot, xem tts.omnivoice)
+  # OmniVoice (k2-fsa, pip install omnivoice): clone từ voice.ref_audio <= 20 s + lời mẫu (.txt cùng tên).
+  # Trọng số CC-BY-NC: CHỈ để thử, không dùng cho kênh kiếm tiền. Chữ vẫn qua chuẩn hóa tiếng Việt của VieNeu.
+  omnivoice:
+    model: "k2-fsa/OmniVoice"
+    language: "vi"
+    max_chars: 160              # chunk ngắn (~10 s): chunk dài bị nén mất chữ
+    batch_size: 16              # số chunk sinh chung 1 lượt (hết VRAM thì tự giảm)
+    num_step: 32                # bước giải mã (mặc định OmniVoice); 48-64 kỹ hơn, chậm hơn
+    guidance_scale: 2.0
+    speed: 1.0                  # < 1 đọc chậm hơn (bớt nuốt chữ), > 1 nhanh hơn
+    denoise: true
+    level_db: -20               # cân độ to phần có tiếng nói của TỪNG chunk về cùng mức (null = tắt)
+    max_gain_db: 9              # chỉnh to/nhỏ tối đa mỗi chunk
   # Giọng đã fine-tune (pod/train_voice.sh, kết quả ở Drive "Dự án truyện/Train"): tool tự tải model từ
   # model_remote về backbone_repo (1 lần, dùng chung mọi bộ) rồi đọc bằng giọng `voice` trong model đó.
   # Khi đó KHÔNG dùng voice.ref_audio. Chỉ chạy GPU. Muốn quay về clone tức thì: đặt 3 dòng dưới = null.

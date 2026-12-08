@@ -45,6 +45,17 @@ class FakeTTS:
     def sampling(self):
         return {"temperature": 0.8}
 
+    def max_chars(self):
+        return 256
+
+    def chunk_text(self, text, max_chars=None):
+        from core.vieneu_engine import chunk_text
+        return chunk_text(text, max_chars or self.max_chars())
+
+    def join(self, wavs, gaps):
+        from core.vieneu_engine import join_chunks
+        return join_chunks(wavs, gaps)
+
     def synthesize_chunks(self, chunks):
         self.calls.append(list(chunks))
         out = []
@@ -200,6 +211,36 @@ class BuilderTests(unittest.TestCase):
         self.assertTrue(all(c["ok"] for c in res["checks"]))
         self.assertIsNot(res["wavs"][1], res["first_wavs"][1])  # bản tốt thay bản lỗi
         self.assertIs(res["wavs"][0], res["first_wavs"][0])
+
+
+class OmniVoiceLevelTests(unittest.TestCase):
+    def test_level_brings_quiet_and_loud_chunks_together(self):
+        from core.omnivoice_engine import level_chunk, speech_rms_db
+        quiet, loud = speech_like(3.0, amp=0.03, seed=1), speech_like(3.0, amp=0.6, seed=2)
+        a, b = level_chunk(quiet, -20.0, 20.0), level_chunk(loud, -20.0, 20.0)
+        self.assertGreater(abs(speech_rms_db(quiet) - speech_rms_db(loud)), 20)
+        self.assertAlmostEqual(speech_rms_db(a), speech_rms_db(b), delta=0.5)
+        self.assertLessEqual(float(np.max(np.abs(b))), 10 ** (-1 / 20) + 1e-6)
+
+    def test_level_ignores_silence_and_caps_gain(self):
+        from core.omnivoice_engine import level_chunk, speech_rms_db
+        body = speech_like(2.0, amp=0.1, seed=3)
+        padded = np.concatenate([np.zeros(SR * 3, np.float32), body, np.zeros(SR * 3, np.float32)])
+        self.assertAlmostEqual(speech_rms_db(body), speech_rms_db(padded), delta=0.5)   # khoảng lặng không kéo mức xuống
+        whisper = speech_like(2.0, amp=0.001, seed=4)
+        out = level_chunk(whisper, -20.0, 9.0)
+        self.assertAlmostEqual(speech_rms_db(out) - speech_rms_db(whisper), 9.0, delta=0.01)
+        self.assertEqual(0, level_chunk(np.zeros(SR, np.float32), -20.0, 9.0).max())
+
+    @unittest.skipUnless(HAS_VIENEU, "cần gói vieneu")
+    def test_omnivoice_chunks_are_normalized_and_short(self):
+        from core.omnivoice_engine import chunk_text
+        text = "Ngày 15/8/2023 ông Lý nói có 120km đường. " * 8
+        chunks, gaps = chunk_text(text, 160)
+        self.assertEqual(len(chunks) - 1, len(gaps))
+        self.assertTrue(all(len(c) <= 200 for c in chunks))
+        self.assertIn("mười lăm tháng tám", chunks[0])
+        self.assertNotRegex(" ".join(chunks), r"\d")
 
 
 @unittest.skipUnless(HAS_FFMPEG, "cần ffmpeg")

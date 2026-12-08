@@ -13,7 +13,7 @@ chuẩn hóa lần 2 đổi dấu phẩy cuối chunk thành dấu chấm -> gi�
 import os
 import tempfile
 import time
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
@@ -53,6 +53,16 @@ class VieneuEngine:
         self.tts = None
         self.voice_ready = False
         self.voice_name = VOICE_NAME
+
+    # ------------------------------------------------------------ text (ChapterBuilder dùng)
+    def max_chars(self) -> int:
+        return int(self.cfg.get("max_chars", 256))
+
+    def chunk_text(self, text: str, max_chars: Optional[int] = None) -> Tuple[List[str], List[str]]:
+        return chunk_text(text, max_chars or self.max_chars())
+
+    def join(self, wavs: List[np.ndarray], gaps: List[str]) -> np.ndarray:
+        return join_chunks(wavs, gaps)
 
     # ------------------------------------------------------------ model
     def load(self) -> None:

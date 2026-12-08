@@ -81,12 +81,12 @@ class ASRChecker:
             fp16 = device == 0 and "GTX 16" not in torch.cuda.get_device_name(0)
             dtype = torch.float16 if fp16 else torch.float32
             log(f"Nạp ASR '{self.model_id}' để kiểm tra giọng đọc...", "ASR")
-            self.pipe = pipeline(
-                "automatic-speech-recognition",
-                model=self.model_id,
-                device=device,
-                torch_dtype=dtype,
-            )
+            try:   # transformers >= 4.56 (OmniVoice cần >= 5.3): `dtype`; bản cũ hơn: `torch_dtype`
+                self.pipe = pipeline("automatic-speech-recognition", model=self.model_id,
+                                     device=device, dtype=dtype)
+            except TypeError:
+                self.pipe = pipeline("automatic-speech-recognition", model=self.model_id,
+                                     device=device, torch_dtype=dtype)
             return True
         except Exception as exc:
             self._failed = True

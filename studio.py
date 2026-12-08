@@ -36,7 +36,7 @@ from core.asr_checker import ASRChecker  # noqa: E402
 from core.chapter_builder import ChapterBuilder  # noqa: E402
 from core.text_processor import chapter_text, extract_standardization_table  # noqa: E402
 from core.audio_utils import write_wav  # noqa: E402
-from core.vieneu_engine import VieneuEngine, chunk_text, join_chunks  # noqa: E402
+from core.vieneu_engine import VieneuEngine  # noqa: E402
 from core.utils import (  # noqa: E402
     chapter_number, deep_merge, file_fingerprint, fingerprint, format_duration, load_config, log, read_json,
     set_log_file, write_json,
@@ -135,6 +135,11 @@ def config_path(name: str) -> str:
         return name
     custom = os.path.join(BASE, name)
     return custom if os.path.exists(custom) else os.path.join(ROOT, name)
+
+
+def tts_engine_name(tts_cfg: Dict[str, Any]) -> str:
+    """tts.engine: "vieneu" (mặc định) hoặc "omnivoice"."""
+    return str(tts_cfg.get("engine") or "vieneu").strip().lower()
 
 
 def parse_range(text: Optional[str]) -> Tuple[int, int]:
@@ -267,7 +272,7 @@ class Studio:
                 text = chapter_text(handle.read(), self.load_extras()[0])
         else:
             text = self.BENCH_TEXT
-        chunks, _ = chunk_text(text, int(self.cfg.get("tts", {}).get("max_chars", 256)))
+        chunks, _ = self.audio().tts.chunk_text(text)
         count = int(self.cfg.get("voice", {}).get("audition_sentences", 6))
         return [c for c in chunks if len(c) >= 40][:count]
 
@@ -277,6 +282,14 @@ class Studio:
         tts.voice đặt sẵn (model đã fine-tune giọng riêng) -> dùng thẳng giọng đó, không cần giọng mẫu.
         """
         tts_cfg = self.cfg.get("tts", {})
+        if tts_engine_name(tts_cfg) == "omnivoice":
+            # OmniVoice nhận giọng mẫu tới 20 s kèm lời mẫu (file .txt cùng tên): không cần cắt/thử giọng.
+            ref = self.voice_source()
+            if not ref:
+                raise RuntimeError("Không có giọng mẫu (voice.ref_audio): OmniVoice cần một clip giọng để clone.")
+            engine = self.audio().tts
+            engine.set_voice(ref)
+            return {"ref_audio": ref, "fp": fingerprint(file_fingerprint(ref), "omnivoice")}
         if tts_cfg.get("voice"):
             engine = self.audio().tts
             engine.use_preset(str(tts_cfg["voice"]))
@@ -359,9 +372,14 @@ class Studio:
     def audio(self) -> ChapterBuilder:
         if self._audio is None:
             tts_cfg = dict(self.cfg.get("tts", {}))
-            if tts_cfg.get("backbone_repo"):
+            if tts_cfg.get("backbone_repo") and tts_engine_name(tts_cfg) == "vieneu":
                 tts_cfg["backbone_repo"] = self.model_dir(str(tts_cfg["backbone_repo"]), tts_cfg.get("model_remote"))
-            tts = VieneuEngine(tts_cfg)
+            if tts_engine_name(tts_cfg) == "omnivoice":
+                from core.omnivoice_engine import OmniVoiceEngine
+
+                tts = OmniVoiceEngine(tts_cfg)
+            else:
+                tts = VieneuEngine(tts_cfg)
             asr = ASRChecker(self.cfg.get("asr", {}))
             self._audio = ChapterBuilder(tts, asr, tts_cfg, self.cfg.get("asr", {}), self.master_cfg)
         return self._audio
@@ -695,10 +713,10 @@ class Studio:
         cers: List[float] = []
         for name, text, extra_names in items:
             builder.ignore_terms = names + extra_names
-            chunks, gaps = chunk_text(text, int(self.cfg.get("tts", {}).get("max_chars", 256)))
+            chunks, gaps = builder.tts.chunk_text(text)
             res = builder.render(chunks)
             stats = res["stats"]
-            final = join_chunks(res["wavs"], gaps)
+            final = builder.tts.join(res["wavs"], gaps)
             write_wav(os.path.join(out_dir, f"{name}.wav"), final, sr)
             audio_sec = final.size / sr
             flagged = []
@@ -809,7 +827,15 @@ class Studio:
             log("vieneu: THIẾU (pip install -r requirements.txt)", "Check")
             ok = False
         vcfg, tcfg = self.cfg.get("voice", {}), self.cfg.get("tts", {})
-        if tcfg.get("voice"):
+        if tts_engine_name(tcfg) == "omnivoice":
+            try:
+                from importlib.metadata import version
+
+                log(f"omnivoice: {version('omnivoice')} (trọng số CC-BY-NC: không dùng thương mại)", "Check")
+            except Exception:  # noqa: BLE001
+                log("omnivoice: THIẾU (pip install omnivoice)", "Check")
+                ok = False
+        if tcfg.get("voice") and tts_engine_name(tcfg) == "vieneu":
             log(f"Giọng đã train: '{tcfg['voice']}' trong {tcfg.get('backbone_repo')} "
                 f"(tải từ {tcfg.get('model_remote') or 'máy'}); không dùng giọng mẫu", "Check")
         else:
