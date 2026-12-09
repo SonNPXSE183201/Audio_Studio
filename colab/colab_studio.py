@@ -185,7 +185,7 @@ def default_series(root: str, name: str) -> Dict[str, Any]:
             "until_episode": 0, "priority": 2, "model": "goc",
             "voice": "Ngọc Huyền" if "Ngọc Huyền" in voices else (voices[0] if voices else ""),
             "background": (files_in(os.path.join(sd, "background"), VIDEO_EXT) or [""])[0],
-            "inserts": inserts, "asr": False, "resolution": "720p", "crf": 28, "fps": 10,
+            "inserts": inserts, "asr": False, "resolution": "720p", "crf": 23, "fps": 30,
             "output_dir": "video", "finish_partial": False}
 
 
@@ -332,7 +332,7 @@ def settings_ui() -> None:
                                      description="Độ phân giải", style=st, layout=lay)
         f["crf"] = W.BoundedIntText(value=s["crf"], min=14, max=40, description="Chất lượng nền (crf)",
                                     style=st, layout=lay)
-        f["fps"] = W.Dropdown(options=[5, 10, 15, 30], value=int(s.get("fps", 10)), description="Khung hình/giây nền",
+        f["fps"] = W.Dropdown(options=[5, 10, 15, 30], value=int(s.get("fps", 30)), description="Khung hình/giây nền",
                               style=st, layout=lay)
         f["output_dir"] = W.Text(value=s["output_dir"], description="Lưu video vào (thư mục con)",
                                  style=st, layout=lay)
@@ -628,10 +628,11 @@ class Runner:
         name = f"Chuong_{chapters[0]:04d}-{chapters[-1]:04d}_Tap{item['tap']:03d}.mp4"
         local = os.path.join(data, "output", "video", name)
         base = tool_defaults()
-        # Người xem nghe audio, video chỉ là nền: nền fps thấp + AAC mono "fast" (đo T4: ghép 6,5 -> 1,2 phút
-        # mỗi giờ video, 0,81 -> 0,35 GB/giờ). Audio giọng đọc vốn mono 24 kHz nên mono 128k không mất gì.
+        # Người xem nghe audio, video chỉ là nền. Mặc định = phương án V2 (đo T4): nền 30 fps crf 23 như pod
+        # + AAC mono 128k "fast" -> ghép 6,5 -> 1,25 phút mỗi giờ video. Giọng đọc vốn mono 24 kHz nên
+        # mono 128k không mất gì. Muốn file nhẹ hơn: fps 10 + crf 28 (0,35 GB/giờ thay vì 0,78).
         video_cfg = dict(base.get("video", {}), resolution=RESOLUTIONS.get(s["resolution"]), crf=int(s["crf"]),
-                         fps=int(s.get("fps", 10)), x264_preset="veryfast", audio_channels=1, audio_bitrate="128k",
+                         fps=int(s.get("fps", 30)), audio_channels=1, audio_bitrate="128k",
                          aac_coder="fast", faststart=False)
         job = {"tool": TOOL, "wavs": wavs, "background": os.path.join(sd, "background", s["background"]),
                "out": local, "video_cfg": video_cfg, "master_cfg": base.get("master", {}),
