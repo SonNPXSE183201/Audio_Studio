@@ -42,7 +42,7 @@ CU_RATES = {"T4": 1.2, "L4": 2.73}
 # Giây/chương ước lượng ban đầu (giọng có sẵn, không nghe lại); tool tự học lại sau mỗi lượt.
 SEC_PER_CHAPTER = {"T4": 160.0, "L4": 100.0}
 RESOLUTIONS = {"720p": [1280, 720], "1080p": [1920, 1080], "Giữ nguyên": None}
-EP_RE = re.compile(r"Chuong_(\d+)-(\d+)_Tap(\d+)\.mp4$")
+EP_RE = re.compile(r"Chuong_(\d+)-(\d+)_Tap(\d+)\.mp4(\.done)?$")   # .done: pod đã upload rồi xóa mp4
 CH_RE = re.compile(r"Chuong_(\d+)\.txt$")
 DONE_RE = re.compile(r"\]\[Studio\] Chương (\d+): .+ audio trong")
 AUDIO_EXT = (".mp3", ".wav", ".m4a", ".flac", ".ogg")
