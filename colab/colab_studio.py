@@ -27,7 +27,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 DRIVE = "/content/drive/MyDrive"
 TOOL = "/content/Audio_Studio"
-BRANCH = "voicestudio"
+BRANCH = "colab"
 VN_VENV = "/content/vn_venv"
 VN_PY = f"{VN_VENV}/bin/python"
 WORK = "/content/as_work"
@@ -249,7 +249,7 @@ def month_usage(root: str) -> float:
 
 # ───────────────────────────────────────────────────────────── cài đặt môi trường
 def setup() -> None:
-    """Tool (nhánh voicestudio) + venv VieNeu (torch 2.8 CUDA 12.8 + transformers 4.57.6 như pod)."""
+    """Tool (nhánh colab) + venv VieNeu (torch 2.8 CUDA 12.8 + transformers 4.57.6 như pod)."""
     t0 = time.time()
     if os.path.isdir(os.path.join(TOOL, ".git")):
         sh(["git", "-C", TOOL, "fetch", "-q", "origin", BRANCH])
