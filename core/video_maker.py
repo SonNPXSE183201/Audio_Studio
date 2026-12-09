@@ -238,8 +238,10 @@ class VideoMaker:
             "-f", "concat", "-safe", "0", "-i", audio_list,
             "-map", "0:v:0", "-map", "1:a:0",
             "-c:v", "copy",
-            "-af", "aresample=48000", "-ac", "2", "-c:a", "aac", "-b:a", bitrate,
-            "-t", f"{total:.3f}", "-movflags", "+faststart", tmp,
+            "-af", "aresample=48000", "-ac", str(int(self.cfg.get("audio_channels", 2))), "-c:a", "aac",
+            *(["-aac_coder", str(self.cfg["aac_coder"])] if self.cfg.get("aac_coder") else []),
+            "-b:a", bitrate, "-t", f"{total:.3f}",
+            *(["-movflags", "+faststart"] if self.cfg.get("faststart", True) else []), tmp,
         ]
         log(f"Ghép video {total / 60:.1f} phút ({len(chapter_wavs)} chương, lặp nền {repeats} lần)...", "Video")
         try:

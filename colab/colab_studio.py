@@ -185,7 +185,7 @@ def default_series(root: str, name: str) -> Dict[str, Any]:
             "until_episode": 0, "priority": 2, "model": "goc",
             "voice": "Ngọc Huyền" if "Ngọc Huyền" in voices else (voices[0] if voices else ""),
             "background": (files_in(os.path.join(sd, "background"), VIDEO_EXT) or [""])[0],
-            "inserts": inserts, "asr": False, "resolution": "720p", "crf": 23,
+            "inserts": inserts, "asr": False, "resolution": "720p", "crf": 28, "fps": 10,
             "output_dir": "video", "finish_partial": False}
 
 
@@ -332,6 +332,8 @@ def settings_ui() -> None:
                                      description="Độ phân giải", style=st, layout=lay)
         f["crf"] = W.BoundedIntText(value=s["crf"], min=14, max=40, description="Chất lượng nền (crf)",
                                     style=st, layout=lay)
+        f["fps"] = W.Dropdown(options=[5, 10, 15, 30], value=int(s.get("fps", 10)), description="Khung hình/giây nền",
+                              style=st, layout=lay)
         f["output_dir"] = W.Text(value=s["output_dir"], description="Lưu video vào (thư mục con)",
                                  style=st, layout=lay)
         f["finish_partial"] = W.Checkbox(value=bool(s["finish_partial"]),
@@ -344,7 +346,7 @@ def settings_ui() -> None:
         boxes.append(W.VBox([info, f["enabled"], f["chapters_per_episode"], f["episodes_per_run"],
                              f["until_episode"], f["priority"], f["model"], f["voice"], f["background"],
                              W.HTML("<b>Script chèn</b> (0 = đầu tập, 16 = trước chương thứ 17, end = cuối tập)"),
-                             *ins_rows, f["asr"], f["resolution"], f["crf"], f["output_dir"],
+                             *ins_rows, f["asr"], f["resolution"], f["crf"], f["fps"], f["output_dir"],
                              f["finish_partial"]]))
     acc = W.Accordion(children=boxes)
     for i, name in enumerate(names):
@@ -370,7 +372,7 @@ def settings_ui() -> None:
                 "inserts": [{"file": fn, "after": (p.value.strip().lower() if p.value.strip().lower() == "end"
                                                    else int(p.value or 0))}
                             for fn, cb, p in f["inserts"] if cb.value],
-                "asr": f["asr"].value, "resolution": f["resolution"].value, "crf": int(f["crf"].value),
+                "asr": f["asr"].value, "resolution": f["resolution"].value, "crf": int(f["crf"].value), "fps": int(f["fps"].value),
                 "output_dir": f["output_dir"].value.strip() or "video",
                 "finish_partial": f["finish_partial"].value}
         save_plan(root, plan2)
@@ -626,7 +628,11 @@ class Runner:
         name = f"Chuong_{chapters[0]:04d}-{chapters[-1]:04d}_Tap{item['tap']:03d}.mp4"
         local = os.path.join(data, "output", "video", name)
         base = tool_defaults()
-        video_cfg = dict(base.get("video", {}), resolution=RESOLUTIONS.get(s["resolution"]), crf=int(s["crf"]))
+        # Người xem nghe audio, video chỉ là nền: nền fps thấp + AAC mono "fast" (đo T4: ghép 6,5 -> 1,2 phút
+        # mỗi giờ video, 0,81 -> 0,35 GB/giờ). Audio giọng đọc vốn mono 24 kHz nên mono 128k không mất gì.
+        video_cfg = dict(base.get("video", {}), resolution=RESOLUTIONS.get(s["resolution"]), crf=int(s["crf"]),
+                         fps=int(s.get("fps", 10)), x264_preset="veryfast", audio_channels=1, audio_bitrate="128k",
+                         aac_coder="fast", faststart=False)
         job = {"tool": TOOL, "wavs": wavs, "background": os.path.join(sd, "background", s["background"]),
                "out": local, "video_cfg": video_cfg, "master_cfg": base.get("master", {}),
                "work_dir": os.path.join(WORK, "_video_cache"),

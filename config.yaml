@@ -88,6 +88,10 @@ video:
   x264_preset: "medium"
   loop_crossfade_sec: 1.0       # hòa đuôi vào đầu để chỗ lặp không bị giật hình (0 = tắt)
   audio_bitrate: "192k"         # AAC 48 kHz stereo, nén 1 lần duy nhất
+  audio_channels: 2             # 1 = mono (giọng đọc VieNeu vốn mono 24 kHz: mono 128k là đủ)
+  aac_coder: null               # "fast": nén AAC nhanh ~2-3 lần (đo Colab T4: ghép 6,5 -> 1,25 phút/giờ video
+                                #   cùng mono 128k); null = mặc định ffmpeg (twoloop)
+  faststart: true               # dời moov lên đầu file (ghi lại cả file); YouTube không cần
   insert_gap_sec: 0.4
 
 # --- Google Drive qua rclone ---
