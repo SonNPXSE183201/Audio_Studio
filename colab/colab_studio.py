@@ -23,6 +23,7 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 from typing import Any, Dict, List, Optional, Tuple
 
 DRIVE = "/content/drive/MyDrive"
@@ -82,6 +83,11 @@ def write_json(path: str, data) -> None:
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
     os.replace(tmp, path)
+
+
+def nfc(name: str) -> str:
+    """Tên thư mục trên Drive có thể là Unicode tổ hợp (NFD) còn tên gõ tay là dựng sẵn (NFC): so bằng NFC."""
+    return unicodedata.normalize("NFC", name)
 
 
 def safe(name: str) -> str:
@@ -195,7 +201,7 @@ def load_plan(root: str) -> Dict[str, Any]:
     plan.setdefault("cu_month", 0)
     plan.setdefault("cu_rates", dict(CU_RATES))
     plan.setdefault("sec_per_chapter", dict(SEC_PER_CHAPTER))
-    plan.setdefault("series", {})
+    plan["series"] = {nfc(k): v for k, v in (plan.get("series") or {}).items()}
     return plan
 
 
@@ -205,7 +211,8 @@ def save_plan(root: str, plan: Dict[str, Any]) -> None:
 
 def series_cfg(root: str, plan: Dict[str, Any], name: str) -> Dict[str, Any]:
     s = default_series(root, name)
-    s.update(plan["series"].get(name, {}))
+    s.update(plan["series"].get(nfc(name), {}))
+    s["name"] = name            # tên thật của thư mục (dùng để ghép đường dẫn)
     return s
 
 
@@ -350,7 +357,7 @@ def settings_ui() -> None:
                              f["finish_partial"]]))
     acc = W.Accordion(children=boxes)
     for i, name in enumerate(names):
-        acc.set_title(i, ("✅ " if plan["series"].get(name, {}).get("enabled") else "⬜ ") + name)
+        acc.set_title(i, ("✅ " if plan["series"].get(nfc(name), {}).get("enabled") else "⬜ ") + name)
     budget = W.BoundedIntText(value=int(plan.get("cu_month", 0)), min=0, max=100000,
                               description="CU tối đa mỗi tháng (0 = không giới hạn)",
                               style={"description_width": "280px"}, layout=W.Layout(width="420px"))
@@ -362,7 +369,7 @@ def settings_ui() -> None:
         plan2 = load_plan(root)
         plan2["cu_month"] = int(budget.value)
         for name, f in forms.items():
-            plan2["series"][name] = {
+            plan2["series"][nfc(name)] = {
                 "name": name, "enabled": f["enabled"].value,
                 "chapters_per_episode": int(f["chapters_per_episode"].value),
                 "episodes_per_run": int(f["episodes_per_run"].value),
